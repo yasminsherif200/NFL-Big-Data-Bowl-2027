@@ -1,0 +1,187 @@
+{
+  "target": "Route speed relative to the route-type average (yd/s)",
+  "classes": [
+    2023,
+    2024,
+    2025
+  ],
+  "players": 68,
+  "routes": 13574,
+  "models": {
+    "40 time only": {
+      "file": "route_speed_40_time.pkl",
+      "features": [
+        "forty"
+      ],
+      "held_out_mae": 0.23187527035590064,
+      "train_mae": 0.20660185434390346
+    },
+    "40 time + late speed": {
+      "file": "route_speed_40_time_late_speed.pkl",
+      "features": [
+        "forty",
+        "late_dash_speed"
+      ],
+      "held_out_mae": 0.2138795346602926,
+      "train_mae": 0.1963527103490513
+    },
+    "All dash features": {
+      "file": "route_speed_all_features.pkl",
+      "features": [
+        "forty",
+        "ten_yd_split",
+        "late_dash_speed",
+        "max_speed",
+        "speed_10yd",
+        "late_accel",
+        "time_to_90"
+      ],
+      "held_out_mae": 0.22162933554237807,
+      "train_mae": 0.19138287940574664
+    }
+  },
+  "feature_ranges": {
+    "forty": [
+      4.3,
+      4.69
+    ],
+    "ten_yd_split": [
+      1.46,
+      1.61
+    ],
+    "late_dash_speed": [
+      10.371970495000001,
+      11.374009449999999
+    ],
+    "max_speed": [
+      10.44057274,
+      11.78710429
+    ],
+    "speed_10yd": [
+      8.476666667,
+      10.33
+    ],
+    "late_accel": [
+      0.12833333000000025,
+      0.6533333350000001
+    ],
+    "time_to_90": [
+      1.8,
+      3.4
+    ]
+  },
+  "route_means": [
+    {
+      "route": "SCREEN",
+      "mean_speed": 3.3654761904761905,
+      "routes": 336
+    },
+    {
+      "route": "FLAT",
+      "mean_speed": 5.498859126984128,
+      "routes": 252
+    },
+    {
+      "route": "SLANT",
+      "mean_speed": 5.561482965931863,
+      "routes": 998
+    },
+    {
+      "route": "HITCH",
+      "mean_speed": 6.006639028152719,
+      "routes": 2593
+    },
+    {
+      "route": "OUT",
+      "mean_speed": 6.171073037323037,
+      "routes": 1554
+    },
+    {
+      "route": "IN",
+      "mean_speed": 6.344380733944955,
+      "routes": 1853
+    },
+    {
+      "route": "CROSS",
+      "mean_speed": 7.30125483158476,
+      "routes": 1811
+    },
+    {
+      "route": "GO",
+      "mean_speed": 7.330038198959687,
+      "routes": 3076
+    },
+    {
+      "route": "CORNER",
+      "mean_speed": 7.37215157480315,
+      "routes": 1270
+    },
+    {
+      "route": "POST",
+      "mean_speed": 7.477322058823529,
+      "routes": 1700
+    }
+  ],
+  "examples": [
+    {
+      "display_name": "Trey Palmer",
+      "draft_year": 2023,
+      "forty": 4.33,
+      "ten_yd_split": 1.51,
+      "late_dash_speed": 11.345,
+      "max_speed": 11.463,
+      "speed_10yd": 9.045,
+      "late_accel": 0.42,
+      "time_to_90": 2.8,
+      "rookie_speed": 0.396
+    },
+    {
+      "display_name": "Ricky Pearsall",
+      "draft_year": 2024,
+      "forty": 4.41,
+      "ten_yd_split": 1.57,
+      "late_dash_speed": 10.863,
+      "max_speed": 11.133,
+      "speed_10yd": 9.245,
+      "late_accel": 0.583,
+      "time_to_90": 2.7,
+      "rookie_speed": 0.194
+    },
+    {
+      "display_name": "Javon Baker",
+      "draft_year": 2024,
+      "forty": 4.54,
+      "ten_yd_split": 1.58,
+      "late_dash_speed": 10.843,
+      "max_speed": 10.947,
+      "speed_10yd": 8.902,
+      "late_accel": 0.322,
+      "time_to_90": 2.6,
+      "rookie_speed": 0.087
+    },
+    {
+      "display_name": "Ladd McConkey",
+      "draft_year": 2024,
+      "forty": 4.39,
+      "ten_yd_split": 1.52,
+      "late_dash_speed": 10.893,
+      "max_speed": 10.97,
+      "speed_10yd": 9.313,
+      "late_accel": 0.322,
+      "time_to_90": 2.45,
+      "rookie_speed": -0.029
+    },
+    {
+      "display_name": "Arian Smith",
+      "draft_year": 2025,
+      "forty": 4.36,
+      "ten_yd_split": 1.51,
+      "late_dash_speed": 11.305,
+      "max_speed": 11.433,
+      "speed_10yd": 9.101,
+      "late_accel": 0.379,
+      "time_to_90": 2.7,
+      "rookie_speed": 0.508
+    }
+  ]
+}
