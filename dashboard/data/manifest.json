@@ -1,0 +1,10 @@
+{
+  "generated_from": "competition CSVs",
+  "models": [
+    "40 time only",
+    "40 time + late speed",
+    "All dash features"
+  ],
+  "players": 68,
+  "routes": 13574
+}
