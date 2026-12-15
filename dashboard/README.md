@@ -1,17 +1,20 @@
 # Dashboard: NFL Big Data Bowl 2027
 
-Six pages built from the analysis notebooks:
+Seven pages built from the analysis notebooks:
 
 1. **Overview** — dataset sizes, the question, the headline result.
 2. **Data quality** — Combine test coverage, career exposure by class,
    the audit checks that mattered.
 3. **Combine profile** — draft status, 40-time distribution by position,
    colleges, the drill library.
-4. **In-game movement** — route frequency, coverage types, alignments,
+4. **Drill heatmap** — pick a position group and drill, see a density
+   heatmap of every player's positions, then pick one player and trace
+   his actual path.
+5. **In-game movement** — route frequency, coverage types, alignments,
    receiver separation and cushion.
-5. **Model results** — held-out error by model and by class, the features
+6. **Model results** — held-out error by model and by class, the features
    behind the prediction, scatter plots of the two dash measures.
-6. **Try the model** — enter dash values, get a predicted route speed and
+7. **Try the model** — enter dash values, get a predicted route speed and
    a translation to a chosen route.
 
 ## Run it

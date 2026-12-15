@@ -18,7 +18,7 @@ import streamlit as st
 from style import (
     AQUA, BLUE, CRITICAL, GREEN, MAGENTA, MUTED, ORANGE, RAMP, SERIES,
     YELLOW, chart_axes, dot_plot, hero, histogram, horizontal_bars,
-    new_figure, page_css, vertical_bars,
+    density_heatmap, new_figure, page_css, player_path, vertical_bars,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,8 +67,8 @@ st.sidebar.markdown(
 
 page = st.sidebar.radio(
     "Section",
-    ["Overview", "Data quality", "Combine profile",
-     "In-game movement", "Model results", "Try the model"],
+    ["Overview", "Data quality", "Combine profile", "Drill heatmap",
+     "Game heatmap", "In-game movement", "Model results", "Try the model"],
 )
 st.sidebar.divider()
 st.sidebar.caption(
@@ -175,10 +175,22 @@ elif page == "Data quality":
     coverage = table("test_coverage.csv")
     exposure = table("career_exposure.csv")
 
+    # st.metric truncates long values, so keep the label short and put
+    # the full wording in the caption instead.
+    complete = coverage.sort_values("pct", ascending=False).iloc[0]
+    least = coverage.sort_values("pct").iloc[0]
+
     cols = st.columns(3)
-    kpi(cols[0], "Most complete test", "40-yard dash · 83%")
-    kpi(cols[1], "Least complete test", "3-cone · 35%")
-    kpi(cols[2], "Classes audited", f"{len(exposure)}")
+    kpi(cols[0], "Best covered test", f"{complete['pct']:.0f}%")
+    kpi(cols[1], "Weakest covered test", f"{least['pct']:.0f}%")
+    kpi(cols[2], "Draft classes audited", f"{len(exposure)}")
+
+    st.caption(
+        f"The {complete['test'].replace('_', ' ')} is recorded for "
+        f"{complete['recorded']:,} of {complete['total']:,} prospects "
+        f"({complete['pct']:.0f}%); the {least['test'].replace('_', ' ')} "
+        f"for only {least['recorded']:,} ({least['pct']:.0f}%)."
+    )
 
     st.write("")
     left, right = st.columns([1.1, 1])
@@ -322,6 +334,222 @@ elif page == "Combine profile":
 
 # ==================================================================
 # 4. In-game movement
+# ==================================================================
+
+elif page == "Drill heatmap":
+    hero(
+        "Drill heatmap",
+        "Where players stood during each Combine drill, then one player's "
+        "actual path through it.",
+    )
+
+    tracks = pd.read_parquet(TABLES / "drill_tracks.parquet")
+
+    left, right = st.columns([1, 1])
+    with left:
+        position = st.selectbox("Position group", POSITION_ORDER, index=0)
+    drills = sorted(
+        tracks.loc[tracks["combine_position"] == position, "drill_name"]
+        .dropna().unique()
+    )
+    with right:
+        drill = st.selectbox("Drill", drills, index=0)
+
+    picked = tracks[
+        (tracks["combine_position"] == position) & (tracks["drill_name"] == drill)
+    ]
+
+    if picked.empty:
+        st.warning("No tracked frames for that position and drill.")
+    else:
+        players_here = (
+            picked.groupby(["nfl_id", "display_name", "draft_year"])
+            .size().reset_index(name="frames")
+            .sort_values("frames", ascending=False)
+        )
+
+        cols = st.columns(3)
+        kpi(cols[0], "Players in drill", f"{players_here['nfl_id'].nunique()}")
+        kpi(cols[1], "Tracked frames", f"{len(picked):,}")
+        kpi(cols[2], "Attempts traced", f"{picked['nfl_id'].nunique()}")
+
+        st.write("")
+        st.subheader(f"Heatmap: {position} · {drill.replace('_', ' ')}")
+
+        # Density of every player at every frame: one sequential hue.
+        figure, total = density_heatmap(
+            picked["x"], picked["y"],
+            "All players, all frames",
+            bins=60,
+        )
+        show(figure)
+        st.caption(
+            f"{total:,} player frames across {players_here['nfl_id'].nunique()} "
+            "players. Darker cells are visited more often."
+        )
+
+        st.subheader("Pick one player")
+        legend = {
+            row["nfl_id"]: f"{row['display_name']} ({row['draft_year']}) · "
+                           f"{row['frames']} frames"
+            for _, row in players_here.iterrows()
+        }
+        chosen_id = st.selectbox(
+            "Player", list(legend), format_func=lambda key: legend[key],
+        )
+
+        one = picked[picked["nfl_id"] == chosen_id].copy()
+
+        # A player can have several tracked attempts of the same drill.
+        # Draw one continuous run: the attempt with the most frames.
+        attempts = (
+            one.groupby("event_id").agg(frames=("x", "size"))
+            .sort_values("frames", ascending=False)
+        )
+        event = attempts.index[0]
+        attempt_rows = (
+            one[one["event_id"] == event]
+            .sort_values("time")
+        )
+        name = legend[chosen_id].split(" (")[0]
+
+        figure = player_path(
+            attempt_rows["x"], attempt_rows["y"],
+            f"{name} — {drill.replace('_', ' ')}",
+        )
+        show(figure)
+
+        speed = attempt_rows["s"]
+        cols = st.columns(3)
+        kpi(cols[0], "Frames traced", f"{len(attempt_rows)}")
+        kpi(cols[1], "Top speed", f"{speed.max():.2f} yd/s")
+        kpi(cols[2], "Median speed", f"{speed.median():.2f} yd/s")
+
+        if attempts.shape[0] > 1:
+            st.caption(
+                f"This player has {attempts.shape[0]} tracked attempts here; "
+                f"showing the longest ({len(attempt_rows)} frames)."
+            )
+
+        st.caption(
+            "Coordinates are the raw tracking frame positions. Drill areas "
+            "sit at different spots on the field, so compare players within "
+            "the same drill, not across drills."
+        )
+
+# ==================================================================
+# 5. Game heatmap
+# ==================================================================
+
+elif page == "Game heatmap":
+    hero(
+        "Game heatmap",
+        "Where players went during real NFL plays, then one player's actual "
+        "route through a single play.",
+    )
+
+    game = pd.read_parquet(TABLES / "game_tracks.parquet")
+
+    # Raw position codes are very specific (T, G, EDGE, INTERIOR_LINE...),
+    # so fold them into the usual groups for browsing.
+    def position_group(position):
+        if position is None or position is pd.NA:
+            return "Other"
+        if position in ("WR", "SLOT_WR"):
+            return "WR"
+        if position in ("TE", "SLOT_TE"):
+            return "TE"
+        if position in ("RB", "FB", "HB"):
+            return "RB"
+        if position == "QB":
+            return "QB"
+        if position in ("T", "G", "C", "OT", "OG", "OL", "INTERIOR_LINE"):
+            return "OL"
+        if position in ("DE", "DT", "NT", "DL", "EDGE", "IDL"):
+            return "DL"
+        if position in ("LB", "ILB", "OLB", "MLB", "SLOT_LB"):
+            return "LB"
+        if position in ("CB", "DB", "S", "FS", "SS", "SLOT_CB"):
+            return "DB"
+        return "Other"
+
+    if "position_group" not in game.columns:
+        game["position_group"] = game["nfl_position"].map(position_group)
+
+    groups = sorted(
+        name for name in game["position_group"].dropna().unique() if name != "Other"
+    )
+
+    left, right = st.columns([1, 1])
+    with left:
+        default_group = groups.index("WR") if "WR" in groups else 0
+        group = st.selectbox("Position group", groups, index=default_group)
+    by_group = game[game["position_group"] == group]
+    seasons = sorted(by_group["season"].unique())
+    with right:
+        season = st.selectbox("Season", seasons, index=len(seasons) - 1)
+
+    picked = by_group[by_group["season"] == season]
+
+    if picked.empty:
+        st.warning("No tracked plays for that position and season.")
+    else:
+        play_counts = (
+            picked.groupby(["nfl_id", "display_name"]).size()
+            .reset_index(name="frames").sort_values("frames", ascending=False)
+        )
+        cols = st.columns(3)
+        kpi(cols[0], "Players tracked", f"{play_counts['nfl_id'].nunique()}")
+        kpi(cols[1], "Frames", f"{len(picked):,}")
+        kpi(cols[2], "Plays", f"{picked.groupby(['game_id','play_id']).ngroups:,}")
+
+        st.write("")
+        st.subheader(f"Heatmap: {group} · {season} season")
+        figure, total = density_heatmap(
+            picked["x"], picked["y"],
+            "All players, all sampled frames",
+            bins=70,
+        )
+        show(figure)
+        st.caption(
+            f"{total:,} sampled frames. Frames are taken every fifth frame "
+            "of each play, so shapes hold but exact counts are relative."
+        )
+
+        st.subheader("Pick one player")
+        legend = {
+            row["nfl_id"]: f"{row['display_name']} · {row['frames']} frames"
+            for _, row in play_counts.iterrows()
+        }
+        chosen = st.selectbox("Player", list(legend),
+                              format_func=lambda key: legend[key])
+
+        one = picked[picked["nfl_id"] == chosen]
+        plays = one.groupby(["game_id", "play_id"]).size().sort_values(
+            ascending=False
+        )
+        game_id_value, play_id_value = plays.index[0]
+        route = one[(one["game_id"] == game_id_value)
+                    & (one["play_id"] == play_id_value)].sort_values("frame_index")
+
+        figure = player_path(
+            route["x"], route["y"],
+            f"{one['display_name'].iloc[0]} — a single play",
+        )
+        show(figure)
+
+        cols = st.columns(3)
+        kpi(cols[0], "Frames in play", f"{len(route)}")
+        kpi(cols[1], "Top speed", f"{route['s'].max():.2f} yd/s")
+        kpi(cols[2], "Plays available", f"{plays.shape[0]}")
+
+        st.caption(
+            "Showing the play with the most sampled frames. Positions are "
+            "the raw tracking coordinates, so the field runs left to right."
+        )
+
+# ==================================================================
+# 6. In-game movement
 # ==================================================================
 
 elif page == "In-game movement":

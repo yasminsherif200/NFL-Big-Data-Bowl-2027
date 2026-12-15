@@ -178,3 +178,131 @@ def dot_plot(x, y, title, xlabel, ylabel, color=BLUE, size=42):
     chart_axes(axis)
     axis.grid(axis="x", color=GRID, linewidth=0.8)
     return figure
+
+
+# --- sequential ramp for 2-D density (single hue, surface -> dark) ---
+# Built from the validated blue steps (references/palette.md, steps 100-700).
+HEAT_RAMP = [
+    "#ffffff", "#cce3fd", "#9dc8f7", "#6aabf1", "#338ced",
+    "#257de0", "#1b64be", "#1757ac", "#0f4a96", "#0e3d7e",
+]
+
+
+def field_height(x, y, width, min_height=2.2, max_height=5.6):
+    """Pick a canvas height so the drill area is drawn at true shape.
+
+    The drills span far more yards left-to-right than top-to-bottom, so a
+    square canvas wastes most of its space. This keeps the axes equal and
+    sizes the figure to match.
+    """
+    span_x = max(float(x.max()) - float(x.min()), 1.0)
+    span_y = max(float(y.max()) - float(y.min()), 1.0)
+    height = width * (span_y / span_x) + 1.1
+    return max(min_height, min(max_height, height))
+
+
+def heatmap_ramp():
+    """A matplotlib colormap from the validated blue ramp."""
+    from matplotlib.colors import LinearSegmentedColormap
+
+    return LinearSegmentedColormap.from_list("heat_blue", HEAT_RAMP)
+
+
+def density_heatmap(x, y, title, xlabel="Field x (yards)",
+                    ylabel="Field y (yards)", bins=70, equal_aspect=True):
+    """A 2-D density heatmap of movement positions.
+
+    One sequential hue encodes how often players were at each spot, so
+    the legend is a colorbar rather than categorical swatches.
+    """
+    import numpy as np
+
+    figure, axis = new_figure(width=7.4, height=5.2, dpi=150)
+    # Drop frames without a position: a point with no x or y cannot add
+    # to a density map.
+    valid = x.notna() & y.notna()
+    x = x[valid]
+    y = y[valid]
+    if len(x) == 0:
+        axis.set_title(title + " (no usable frames)", loc="left")
+        return figure, 0
+    # Drills are long and narrow, so size the canvas to the data's own
+    # shape instead of forcing a square that leaves the plot tiny.
+    figure.set_size_inches(7.6, field_height(x, y, 7.6), forward=True)
+    axis.remove()
+    axis = figure.add_subplot(111)
+    axis.set_facecolor(SURFACE)
+    counts, x_edges, y_edges, image = axis.hist2d(
+        x, y, bins=bins, cmap=heatmap_ramp(), cmin=1,
+    )
+    axis.set_title(title, loc="left")
+    axis.set_xlabel(xlabel, fontsize=9)
+    axis.set_ylabel(ylabel, fontsize=9)
+    axis.tick_params(colors=MUTED, labelsize=8)
+    axis.spines[["top", "right"]].set_visible(False)
+    axis.spines[["left", "bottom"]].set_color(AXIS)
+    # Frame the data tightly: equal aspect is kept, but the limits come
+    # from the points rather than matplotlib's padding.
+    if equal_aspect:
+        x_low, x_high = float(x.min()), float(x.max())
+        y_low, y_high = float(y.min()), float(y.max())
+        span_x = max(x_high - x_low, 1.0)
+        span_y = max(y_high - y_low, 1.0)
+        axis.set_xlim(x_low - span_x * 0.04, x_high + span_x * 0.04)
+        axis.set_ylim(y_low - span_y * 0.06, y_high + span_y * 0.06)
+        axis.set_aspect("equal", adjustable="box")
+    bar = figure.colorbar(image, ax=axis, fraction=0.046, pad=0.02)
+    bar.set_label("possession frames", fontsize=8.5, color=MUTED)
+    bar.ax.tick_params(labelsize=8, colors=MUTED)
+    bar.outline.set_visible(False)
+    return figure, int(np.nansum(counts))
+
+
+def player_path(x, y, title, colour=ORANGE):
+    """The traced path of one player's drill attempt.
+
+    This is the selected-player detail, so it is a single categorical
+    hue against the surface, not a second value scale. The start of the
+    run is marked with a filled dot and a direct label.
+    """
+    figure, axis = new_figure(width=7.2, height=5.0, dpi=150)
+    # Keep the trace in order and skip any frame without a position.
+    keep = x.notna() & y.notna()
+    x = x[keep]
+    y = y[keep]
+    if len(x) == 0:
+        axis.set_title(title + " (no usable frames)", loc="left")
+        return figure
+    figure.set_size_inches(7.2, field_height(x, y, 7.2), forward=True)
+    axis.remove()
+    axis = figure.add_subplot(111)
+    axis.set_facecolor(SURFACE)
+    axis.plot(x, y, color=colour, linewidth=2.2, alpha=0.95,
+              solid_capstyle="round")
+    axis.scatter([x.iloc[0]], [y.iloc[0]], s=90, color=colour,
+                 edgecolors=SURFACE, linewidths=1.6, zorder=5)
+    axis.annotate("start", (x.iloc[0], y.iloc[0]),
+                  textcoords="offset points", xytext=(10, -14),
+                  fontsize=8.5, color=MUTED)
+    axis.annotate("end", (x.iloc[-1], y.iloc[-1]),
+                  textcoords="offset points", xytext=(8, 10),
+                  fontsize=8.5, color=MUTED)
+    axis.scatter([x.iloc[-1]], [y.iloc[-1]], s=55, facecolors=SURFACE,
+                 edgecolors=colour, linewidths=1.8, zorder=5)
+    axis.set_title(title, loc="left")
+    axis.set_xlabel("Field x (yards)", fontsize=9)
+    axis.set_ylabel("Field y (yards)", fontsize=9)
+    axis.tick_params(colors=MUTED, labelsize=8)
+    axis.spines[["top", "right"]].set_visible(False)
+    axis.spines[["left", "bottom"]].set_color(AXIS)
+    axis.grid(color=GRID, linewidth=0.7)
+    axis.set_axisbelow(True)
+    # Same tight framing as the heatmap so the two figures line up.
+    x_low, x_high = float(x.min()), float(x.max())
+    y_low, y_high = float(y.min()), float(y.max())
+    span_x = max(x_high - x_low, 1.0)
+    span_y = max(y_high - y_low, 1.0)
+    axis.set_xlim(x_low - span_x * 0.06, x_high + span_x * 0.06)
+    axis.set_ylim(y_low - span_y * 0.08, y_high + span_y * 0.08)
+    axis.set_aspect("equal", adjustable="box")
+    return figure

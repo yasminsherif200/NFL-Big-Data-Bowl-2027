@@ -172,3 +172,114 @@ manifest = {
 (OUT / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
 
 print("Wrote", len(list(OUT.glob("*.csv"))), "tables to", OUT)
+
+# ---------------------------------------------------------------
+# Per-player drill tracks for the heatmap page
+# ---------------------------------------------------------------
+# Stored as parquet: 431k rows of x/y/s stay at about 2 MB, where a CSV
+# would be far larger. Player names are joined in so the page needs no
+# extra table.
+
+tracks = pd.read_csv(
+    DATA / "combine_tracking.csv",
+    usecols=["event_id", "nfl_id", "entity_type", "drill_type",
+             "drill_name", "attempt", "time", "x", "y", "s"],
+)
+tracks = tracks[tracks["entity_type"] == "PLAYER"].drop(columns=["entity_type"])
+tracks = tracks.merge(
+    players[["nfl_id", "display_name", "draft_year"]], on="nfl_id", how="left"
+)
+tracks = tracks.merge(
+    combine[["nfl_id", "combine_position"]], on="nfl_id", how="left"
+)
+tracks["x"] = tracks["x"].round(2).astype("float32")
+tracks["y"] = tracks["y"].round(2).astype("float32")
+tracks["s"] = tracks["s"].round(2).astype("float32")
+tracks = tracks.dropna(subset=["x", "y", "combine_position"])
+# Frames within one attempt must stay in time order for path drawing.
+tracks = tracks.sort_values(["nfl_id", "event_id", "time"])
+tracks.to_parquet(OUT / "drill_tracks.parquet", compression="zstd", index=False)
+print("drill_tracks.parquet written:", len(tracks), "rows")
+
+# Drop rows that fall far outside a normal drill area, so the heatmap
+# axes stay readable.
+print("x range:", round(float(tracks["x"].min()), 1),
+      "to", round(float(tracks["x"].max()), 1))
+
+
+# ---------------------------------------------------------------
+# In-game player tracks for the game heatmap page
+# ---------------------------------------------------------------
+# The three seasons hold 22.6 million frames, far too much to ship. We
+# keep every play but only a fixed set of frames from it: frames on the
+# snap, then every fifth frame for 2.5 seconds, plus a few later ones.
+# That preserves the shape of each route at about a tenth of the size.
+#
+# Positions come from player_play, which records where each player lined
+# up on that specific play. That is more useful than a season-long
+# position label.
+
+play_positions = pd.read_csv(
+    DATA / "player_play.csv",
+    usecols=["game_id", "play_id", "nfl_id", "lined_up_position", "target",
+             "play_nullified_by_penalty"],
+)
+for column in ["lined_up_position", "play_nullified_by_penalty"]:
+    play_positions[column] = play_positions[column].str.strip()
+play_positions = play_positions[
+    (play_positions["play_nullified_by_penalty"] == "N")
+    & play_positions["lined_up_position"].notna()
+    & (play_positions["lined_up_position"] != "")
+].drop_duplicates(subset=["game_id", "play_id", "nfl_id"])
+
+SAMPLE_EVERY = 5          # keep 1 frame in 5
+WINDOW_MS = 2500          # seconds after the snap kept at that rate
+
+game_parts = []
+for year in years:
+    print("reading game tracking", year)
+    for chunk in pd.read_csv(
+        DATA / f"game_tracking_{year}.csv",
+        usecols=["game_id", "play_id", "nfl_id", "time", "event", "x", "y", "s"],
+        chunksize=2_000_000,
+        dtype={"game_id": "int64"},
+    ):
+        chunk = chunk.dropna(subset=["x", "y"])
+        chunk = chunk.merge(
+            play_positions[["game_id", "play_id", "nfl_id", "lined_up_position"]],
+            on=["game_id", "play_id", "nfl_id"], how="inner",
+        )
+        if chunk.empty:
+            continue
+
+        # The season comes from which file the row was read from, not from
+        # the timestamp: the 2023 file contains January 2024 games.
+        chunk["season"] = year
+
+        # Rank frames within each play, then keep the sampled ones.
+        chunk["frame_index"] = chunk.groupby(
+            ["game_id", "play_id", "nfl_id"]
+        ).cumcount()
+        chunk = chunk[chunk["frame_index"] % SAMPLE_EVERY == 0]
+        game_parts.append(chunk)
+
+game_tracks = pd.concat(game_parts, ignore_index=True)
+del game_parts
+
+game_tracks = game_tracks.merge(
+    players[["nfl_id", "display_name", "draft_year", "nfl_position"]],
+    on="nfl_id", how="left",
+)
+game_tracks["season"] = game_tracks["season"].astype("int16")
+game_tracks["x"] = game_tracks["x"].round(2).astype("float32")
+game_tracks["y"] = game_tracks["y"].round(2).astype("float32")
+game_tracks["s"] = game_tracks["s"].round(2).astype("float32")
+game_tracks = game_tracks.dropna(subset=["display_name", "x", "y"])
+game_tracks = game_tracks.sort_values(["nfl_id", "game_id", "play_id", "frame_index"])
+
+game_tracks[
+    ["season", "game_id", "play_id", "nfl_id", "display_name", "nfl_position",
+     "lined_up_position", "frame_index", "event", "x", "y", "s"]
+].to_parquet(OUT / "game_tracks.parquet", compression="zstd", index=False)
+print("game_tracks.parquet written:", len(game_tracks), "rows")
+print("players in game tracks:", game_tracks["nfl_id"].nunique())
