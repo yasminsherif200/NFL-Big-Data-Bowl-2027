@@ -1,0 +1,63 @@
+# Dashboard: NFL Big Data Bowl 2027
+
+Six pages built from the analysis notebooks:
+
+1. **Overview** — dataset sizes, the question, the headline result.
+2. **Data quality** — Combine test coverage, career exposure by class,
+   the audit checks that mattered.
+3. **Combine profile** — draft status, 40-time distribution by position,
+   colleges, the drill library.
+4. **In-game movement** — route frequency, coverage types, alignments,
+   receiver separation and cushion.
+5. **Model results** — held-out error by model and by class, the features
+   behind the prediction, scatter plots of the two dash measures.
+6. **Try the model** — enter dash values, get a predicted route speed and
+   a translation to a chosen route.
+
+## Run it
+
+From the project root:
+
+    pip install -r dashboard/requirements.txt
+    python dashboard/prepare_data.py      # once, or after data changes
+    streamlit run dashboard/app.py
+
+`prepare_data.py` builds the small tables in `dashboard/data` from the
+competition CSVs. It must run at least once; the dashboard cannot read
+the multi-gigabyte tracking files directly.
+
+## How it is put together
+
+    dashboard/
+      app.py             the six pages
+      prepare_data.py    builds dashboard/data from data/ and models/
+      data/              small CSVs, a few MB in total
+      requirements.txt
+
+    models/              .pkl models used by the "Try the model" page
+    data/                raw competition files (never read by the app)
+
+The dashboard reads only `dashboard/data/*.csv` and `models/*.pkl`, so a
+page loads in well under a second.
+
+## Regenerating after a model change
+
+1. Run `model training/train_route_speed_model.ipynb` to rebuild the
+   `.pkl` files and the study tables in `models/`.
+2. Run `python dashboard/prepare_data.py` to refresh the dashboard
+   tables from those files.
+
+## Styling and colour
+
+All figures use one shared style module, `dashboard/style.py`.
+
+- **Categorical colours** (fixed order, never cycled): blue `#257de0`,
+  orange `#f47230`, aqua `#00b894`, yellow `#f2a600`, magenta `#ee7fac`,
+  green `#008a17`.
+- **Sequential ramp**: one blue hue, `#84b9f3` to `#1757ac`.
+- **Status colours**: good `#0aac23`, warning `#fbb315`, critical `#dc3c3d`.
+
+The categorical set and the blue ramp were checked with a palette
+validator for lightness, chroma, colour-blind separation, and contrast.
+Bar charts carry direct value labels, so colour never has to carry
+meaning alone.

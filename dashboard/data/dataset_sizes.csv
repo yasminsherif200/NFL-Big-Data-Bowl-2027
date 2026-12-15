@@ -1,0 +1,10 @@
+table,rows,group
+players,510,reference
+combine_results,510,reference
+games,1002,reference
+player_play,339841,play data
+combine_tracking,463189,play data
+player_career_successes,510,reference
+game_tracking_2023,3665443,game tracking
+game_tracking_2024,7827944,game tracking
+game_tracking_2025,11160903,game tracking
