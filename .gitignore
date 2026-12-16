@@ -2,7 +2,6 @@
 *.csv
 !dashboard/data/*.csv
 !dashboard/data/*.parquet
-!models/*.csv
 
 # ---- Python ----
 __pycache__/

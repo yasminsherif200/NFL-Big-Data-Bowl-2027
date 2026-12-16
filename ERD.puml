@@ -1,74 +1,172 @@
-@startuml
-title NFL player and game data
+@startuml nfl_data_model
+title NFL Big Data Bowl 2027 - data model (all columns)
 hide circle
 hide empty methods
 skinparam linetype ortho
 skinparam shadowing false
+skinparam classFontSize 11
+skinparam classAttributeFontSize 10
+skinparam classFontStyle bold
 
 entity players {
-  nfl_id <<PK>>
+  * nfl_id <<PK>>
   --
   display_name
   draft_year
   nfl_position
+  birth_date
+  college_name
+  college_conference
+  draft_round
+  draft_pick_within_round
+  draft_overall_pick
 }
 
 entity games {
-  game_id <<PK>>
-  game_key <<UK>>
+  * game_id <<PK>>
   --
+  game_key
   season
+  season_type
   week
   home_team_abbr
   visitor_team_abbr
 }
 
 entity player_career_successes {
-  nfl_id <<PK, FK>>
+  * nfl_id <<PK, FK>>
   --
+  career_offensive_snaps
+  career_defensive_snaps
+  career_special_teams_snaps
   career_games_active
   career_games_started
+  ap_all_pro_1st_team
+  ap_all_pro_2nd_team
   pro_bowl_original_ballot
 }
 
 entity combine_results {
-  nfl_id <<PK, FK>>
+  * nfl_id <<PK, FK>>
   --
   draft_year
   combine_position
+  combine_height
+  combine_weight
+  hand_size
+  arm_length
+  wing_span
+  ten_yd_split
   forty
+  vertical
+  broad_jump
+  three_cone
+  short_shuttle
+  bench_reps
+  ngs_athleticism_score
+  ngs_college_production_score
+  ngs_final_score
 }
 
 entity combine_tracking {
-  event_id <<PK>>
-  entity_type <<PK>>
-  time <<PK>>
-  nfl_id <<FK>>
+  * event_id <<PK>>
+  * entity_type <<PK>>
+  * time <<PK>>
   --
+  draft_year
+  nfl_id <<FK>>
+  drill_type
   drill_name
   attempt
   x
   y
+  s
+  a
+  dis
+  dir
 }
 
 entity player_play {
-  game_id <<PK, FK>>
-  play_id <<PK>>
-  nfl_id <<PK, FK>>
+  * game_id <<PK, FK>>
+  * play_id <<PK>>
+  * nfl_id <<PK, FK>>
   --
   team_abbr
   lined_up_position
   play_description
+  quarter
+  down
+  yards_to_go
+  possession_team
+  yardline_side
+  yardline_number
+  game_clock
+  pre_snap_home_score
+  pre_snap_visitor_score
+  play_direction
+  pre_snap_home_team_win_probability
+  pre_snap_visitor_team_win_probability
+  home_team_win_probability_added
+  visitor_team_win_probility_added
+  expected_points_added
+  expected_points
+  offense_formation
+  receiver_alignment
+  pass_result
+  pass_length
+  play_nullified_by_penalty
+  penalty_yards
+  pre_penalty_yards_gained
+  yards_gained
+  team_coverage_man_zone
+  team_coverage_type
+  in_motion_at_ball_snap
+  target
+  rec_yards
+  rush_yards
+  yards_after_catch
+  fumble
+  fumble_lost
+  route_ran
+  separation_at_pass_forward
+  cushion
+  expected_yards_after_catch
+  dropback_duration
+  extended_sack_allowed
+  pass_rushers_encountered
+  peak_pressure_probability_allowed
+  pressure_allowed
+  sack_allowed
+  time_to_pressure_allowed
+  quick_pressure
+  unblocked_pressure
+  blitzing
+  player_get_off
+  sack
+  tackle
+  assist
+  caused_forced_fumble
+  recovered_fumble
+  tackle_for_loss
+  time_to_pressure
+  time_to_qb_hurry
+  coverage_assignment
+  coverage_assignment_at_snap
 }
 
 entity game_tracking {
-  game_id <<PK, FK>>
-  play_id <<PK>>
-  nfl_id <<PK, FK>>
-  time <<PK>>
+  * game_id <<PK, FK>>
+  * play_id <<PK>>
+  * nfl_id <<PK, FK>>
+  * time <<PK>>
   --
   x
   y
+  s
+  a
+  dis
+  o
+  dir
   event
 }
 
@@ -81,8 +179,10 @@ games   ||--o{ player_play
 games   ||--o{ game_tracking
 
 legend
-  PK = primary key     FK = foreign key     UK = alternate unique key
-  Multiple PK fields in one table form a single composite primary key.
-  Each FK references the same-named column in the connected parent table.
+  PK = primary key     FK = foreign key
+  Multiple PK fields form one composite primary key.
+  Column names are exactly as they appear in the CSV files.
+  nfl_id is the key shared by every player-level table.
+  game_id links games to play-level and frame-level rows.
 endlegend
 @enduml

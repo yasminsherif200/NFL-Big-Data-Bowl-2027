@@ -143,18 +143,14 @@ receivers[["separation_at_pass_forward", "cushion"]].dropna().to_csv(
     OUT / "receiver_separation.csv", index=False)
 
 # ---------------------------------------------------------------
-# Model results (from the training notebook) and a small manifest
+# Model results and a small manifest
 # ---------------------------------------------------------------
+# The study and fold tables are written straight into dashboard/data by
+# the training notebook, so this section only rebuilds the score table
+# from metadata.json.
 
 models_dir = ROOT / "models"
-study = pd.read_csv(models_dir / "study_receivers.csv")
-folds = pd.read_csv(models_dir / "eval_folds.csv")
 metadata = json.loads((models_dir / "metadata.json").read_text(encoding="utf-8"))
-
-study[["nfl_id", "draft_year", "forty", "late_dash_speed", "max_speed",
-       "rookie_speed", "valid_routes"]].to_csv(
-    OUT / "study_receivers.csv", index=False)
-folds.to_csv(OUT / "eval_folds.csv", index=False)
 
 scores = pd.DataFrame([
     {"model": name, "held_out_mae": info["held_out_mae"],
