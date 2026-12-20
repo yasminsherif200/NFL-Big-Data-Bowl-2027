@@ -38,6 +38,8 @@ T = theme()
 
 # Short aliases so the page code reads cleanly in either theme.
 BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN = T["series"]
+GOOD = T["good"]
+WARNING = T["warning"]
 CRITICAL = T["critical"]
 MUTED = T["muted"]
 TEXT = T["text"]
@@ -71,10 +73,20 @@ def show(figure):
 
 st.sidebar.markdown(
     """
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:14px;">
-      <div style="font-size:1.6rem;">🏈</div>
-      <div style="font-weight:780;font-size:1.05rem;letter-spacing:-0.01em;">
-        Big Data Bowl 2027
+    <div style="display:flex;align-items:center;gap:12px;
+                padding:10px 12px;margin-bottom:10px;
+                background:linear-gradient(135deg,#013369 0%,#0b3f8f 55%,#d50a0a 100%);
+                border:2px solid #c9a227;border-radius:14px;
+                box-shadow:0 4px 12px rgba(1,51,105,0.45);">
+      <div style="width:44px;height:44px;border-radius:10px;background:#d50a0a;
+                  border:2px solid #ffffff;display:flex;align-items:center;
+                  justify-content:center;font-weight:900;font-size:0.95rem;
+                  letter-spacing:0.02em;color:#ffffff;">NFL</div>
+      <div>
+        <div style="font-weight:800;font-size:1.02rem;line-height:1.15;
+                    color:#ffffff;">Big Data Bowl</div>
+        <div class="nfl-gold" style="font-size:0.72rem;font-weight:700;
+                    letter-spacing:0.16em;color:#ffd166;">2027 EDITION</div>
       </div>
     </div>
     """,
@@ -101,7 +113,7 @@ st.sidebar.caption("Palette validated for colour-blind safety.")
 
 if page == "Overview":
     hero(
-        "NFL Big Data Bowl 2027",
+        "From Combine tracking to NFL route speed",
         "Does the movement recorded during a Combine drill tell us anything "
         "about how a player moves in the NFL? One position, one drill, and an "
         "honest answer.",
@@ -216,7 +228,7 @@ elif page == "Data quality":
     with left:
         st.subheader("Combine test coverage")
         ordered = coverage.sort_values("pct")
-        colours = [CRITICAL if value < 50 else ORANGE if value < 80 else GREEN
+        colours = [CRITICAL if value < 50 else WARNING if value < 80 else GOOD
                    for value in ordered["pct"]]
         show(horizontal_bars(
             [name.replace("_", " ") for name in ordered["test"]],
@@ -245,15 +257,15 @@ elif page == "Data quality":
     st.subheader("Checks made in the audit notebooks")
     checks = [
         ("Keys", "One row per player, game, and player-play; no duplicate or "
-                 "missing keys.", GREEN),
+                 "missing keys.", GOOD),
         ("Team codes", "`LA` normalised to `LAR` so joins to tracking work.",
-         GREEN),
+         GOOD),
         ("Drill names", "Three inconsistent labels merged, e.g. "
-                        "`PASS_PRO-MIRROR_DRILL`.", ORANGE),
+                        "`PASS_PRO-MIRROR_DRILL`.", WARNING),
         ("Tracking frames", "Kept 0.1-second frames with plausible "
-                            "coordinates; rejected jumps.", GREEN),
+                            "coordinates; rejected jumps.", GOOD),
         ("Positions", "Linebackers are split across the DL and DB Combine "
-                      "groups, so drill labels are used.", ORANGE),
+                      "groups, so drill labels are used.", WARNING),
     ]
     columns = st.columns(5)
     for column, (title, body, colour) in zip(columns, checks):
@@ -751,7 +763,7 @@ else:
         error = metadata["models"][model_name]["held_out_mae"]
 
         direction = "faster" if prediction >= 0 else "slower"
-        colour = GREEN if prediction >= 0 else CRITICAL
+        colour = GOOD if prediction >= 0 else CRITICAL
         st.markdown(
             f"""
 <div style="background:{CARD};border:1px solid {BORDER};
