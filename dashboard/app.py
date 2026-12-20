@@ -16,9 +16,9 @@ import pandas as pd
 import streamlit as st
 
 from style import (
-    AQUA, BLUE, CRITICAL, GREEN, MAGENTA, MUTED, ORANGE, RAMP, SERIES,
-    YELLOW, chart_axes, dot_plot, hero, histogram, horizontal_bars,
-    density_heatmap, new_figure, page_css, player_path, vertical_bars,
+    chart_axes, density_heatmap, hero, histogram, horizontal_bars,
+    init_theme, new_figure, page_css, player_path, ramp_colors,
+    show_table, theme, theme_toggle, vertical_bars,
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -26,14 +26,30 @@ TABLES = ROOT / "dashboard" / "data"
 MODELS_DIR = ROOT / "models"
 
 POSITION_ORDER = ["DB", "DL", "OL", "TE", "WR"]
-POSITION_COLORS = [BLUE, ORANGE, AQUA, YELLOW, MAGENTA]
 
 st.set_page_config(
     page_title="NFL Big Data Bowl 2027",
     page_icon="🏈",
     layout="wide",
 )
+init_theme()
 page_css()
+T = theme()
+
+# Short aliases so the page code reads cleanly in either theme.
+BLUE, ORANGE, AQUA, YELLOW, MAGENTA, GREEN = T["series"]
+CRITICAL = T["critical"]
+MUTED = T["muted"]
+TEXT = T["text"]
+CARD = T["card"]
+BORDER = T["border"]
+SHADOW = T["shadow"]
+SURFACE = T["surface"]
+RAMP = T["ramp"]
+MUTED_BAR = T["series_muted"]
+SOFT_BLUE = T["soft_blue"]
+SOFT_GREEN = T["soft_green"]
+POSITION_COLORS = T["series"][:len(POSITION_ORDER)]
 
 
 @st.cache_data
@@ -70,6 +86,8 @@ page = st.sidebar.radio(
     ["Overview", "Data quality", "Combine profile", "Drill heatmap",
      "Game heatmap", "In-game movement", "Model results", "Try the model"],
 )
+st.sidebar.divider()
+theme_toggle()
 st.sidebar.divider()
 st.sidebar.caption(
     "Combine movement → rookie route speed. Every figure is computed from "
@@ -108,7 +126,7 @@ if page == "Overview":
         st.subheader("Tables in the competition data")
         display = sizes.copy()
         display["rows"] = display["rows"].map(lambda value: f"{value:,}")
-        st.dataframe(display, hide_index=True, width="stretch")
+        show_table(display)
 
         st.subheader("The question")
         st.markdown(
@@ -127,14 +145,14 @@ We asked whether **speed late in the dash** (25–35 yards) predicts
         worst = scores.sort_values("held_out_mae").iloc[-1]
         st.markdown(
             f"""
-<div style="background:#ffffff;border:1px solid rgba(11,11,11,0.08);
+<div style="background:{CARD};border:1px solid {BORDER};
             border-radius:16px;padding:20px 22px;
-            box-shadow:0 2px 6px rgba(11,11,11,0.05);margin-bottom:14px;">
+            box-shadow:0 2px 6px {SHADOW};margin-bottom:14px;">
   <div style="color:{MUTED};font-size:0.8rem;font-weight:600;
               text-transform:uppercase;letter-spacing:0.04em;">
     Lowest held-out error
   </div>
-  <div style="font-size:2.3rem;font-weight:780;color:#191919;margin-top:2px;">
+  <div style="font-size:2.3rem;font-weight:780;color:{TEXT};margin-top:2px;">
     {best['held_out_mae']:.3f}
     <span style="font-size:1rem;color:{MUTED};font-weight:600;">yd/s</span>
   </div>
@@ -152,7 +170,7 @@ We asked whether **speed late in the dash** (25–35 yards) predicts
             ordered["model"].tolist(),
             ordered["held_out_mae"].tolist(),
             "Held-out error (lower is better)",
-            colors=[BLUE if name == best["model"] else "#9db8cf"
+            colors=[BLUE if name == best["model"] else MUTED_BAR
                     for name in ordered["model"]],
         ))
 
@@ -241,10 +259,10 @@ elif page == "Data quality":
     for column, (title, body, colour) in zip(columns, checks):
         column.markdown(
             f"""
-<div style="background:#ffffff;border:1px solid rgba(11,11,11,0.08);
+<div style="background:{CARD};border:1px solid {BORDER};
             border-top:3px solid {colour};border-radius:12px;
             padding:14px 15px;height:100%;">
-  <div style="font-weight:700;font-size:0.92rem;margin-bottom:4px;">{title}</div>
+  <div style="font-weight:700;font-size:0.92rem;margin-bottom:4px;color:{TEXT};">{title}</div>
   <div style="color:{MUTED};font-size:0.82rem;line-height:1.35;">{body}</div>
 </div>
             """,
@@ -275,10 +293,12 @@ elif page == "Combine profile":
         axis.bar(labels, draft["drafted"], color=BLUE, width=0.6,
                  label="Drafted")
         axis.bar(labels, draft["undrafted"], bottom=draft["drafted"],
-                 color="#d9e4ec", width=0.6, label="No pick recorded")
-        axis.set_title("Prospects by class and draft status", loc="left")
+                 color=T["axis"], width=0.6, label="No pick recorded")
+        axis.set_title("Prospects by class and draft status", loc="left",
+                       color=MUTED)
         chart_axes(axis)
-        axis.legend(frameon=False, fontsize=8.5, loc="lower right")
+        axis.legend(frameon=False, fontsize=8.5, loc="lower right",
+                    labelcolor=MUTED)
         for position, (drafted, total) in enumerate(
                 zip(draft["drafted"], draft["players"])):
             axis.text(position, total + 3, f"{100 * drafted / total:.0f}% drafted",
@@ -581,11 +601,13 @@ elif page == "In-game movement":
         ))
     with right:
         st.subheader("Coverage types")
+        # Coverage is a magnitude, not an identity: one hue, darker = more.
+        ordered = coverage.sort_values("plays")
         show(horizontal_bars(
-            coverage["coverage"].str.replace("_", " ").tolist(),
-            coverage["plays"].tolist(),
+            ordered["coverage"].str.replace("_", " ").tolist(),
+            ordered["plays"].tolist(),
             "Defensive coverage (plays)",
-            colors=[ORANGE, AQUA, YELLOW, MAGENTA, GREEN][:len(coverage)],
+            colors=ramp_colors(len(ordered)),
         ))
         st.subheader("Alignments")
         show(horizontal_bars(
@@ -643,12 +665,12 @@ elif page == "Model results":
             ordered["model"].tolist(),
             ordered["held_out_mae"].tolist(),
             "Mean absolute error (yd/s)",
-            colors=[BLUE if name == best["model"] else "#9db8cf"
+            colors=[BLUE if name == best["model"] else MUTED_BAR
                     for name in ordered["model"]],
         ))
 
         st.subheader("By held-out class")
-        st.dataframe(folds, hide_index=True, width="stretch")
+        show_table(folds)
 
     with right:
         st.subheader("The two dash measures")
@@ -657,19 +679,22 @@ elif page == "Model results":
         # Rebuild as two side-by-side panels inside one figure.
         import matplotlib.pyplot as plt
         figure, (first, second) = plt.subplots(1, 2, figsize=(7.6, 3.2), dpi=150)
-        figure.patch.set_facecolor("#ffffff")
+        figure.patch.set_facecolor(SURFACE)
+        first.set_facecolor(SURFACE)
+        second.set_facecolor(SURFACE)
         first.scatter(study["forty"], study["rookie_speed"], s=34, color=BLUE,
-                      edgecolors="#ffffff", linewidths=1.2)
-        first.set_title("40 time", loc="left")
-        first.set_xlabel("Seconds")
-        first.set_ylabel("Route speed vs route avg (yd/s)", fontsize=9)
+                      edgecolors=SURFACE, linewidths=1.2)
+        first.set_title("40 time", loc="left", color=MUTED)
+        first.set_xlabel("Seconds", color=MUTED)
+        first.set_ylabel("Route speed vs route avg (yd/s)", fontsize=9,
+                         color=MUTED)
         second.scatter(study["late_dash_speed"], study["rookie_speed"], s=34,
-                       color=ORANGE, edgecolors="#ffffff", linewidths=1.2)
-        second.set_title("Late dash speed", loc="left")
-        second.set_xlabel("yd/s")
+                       color=ORANGE, edgecolors=SURFACE, linewidths=1.2)
+        second.set_title("Late dash speed", loc="left", color=MUTED)
+        second.set_xlabel("yd/s", color=MUTED)
         for axis in (first, second):
             chart_axes(axis)
-            axis.grid(axis="x", color="#e7e7e7", linewidth=0.8)
+            axis.grid(axis="x", color=T["grid"], linewidth=0.8)
         show(figure)
 
     st.info(
@@ -729,9 +754,9 @@ else:
         colour = GREEN if prediction >= 0 else CRITICAL
         st.markdown(
             f"""
-<div style="background:#ffffff;border:1px solid rgba(11,11,11,0.08);
+<div style="background:{CARD};border:1px solid {BORDER};
             border-radius:16px;padding:24px 26px;
-            box-shadow:0 2px 8px rgba(11,11,11,0.06);">
+            box-shadow:0 2px 8px {SHADOW};">
   <div style="color:{MUTED};font-size:0.8rem;font-weight:600;
               text-transform:uppercase;letter-spacing:0.04em;">
     Predicted route speed
@@ -759,10 +784,10 @@ else:
         )
         st.markdown(
             f"""
-<div style="background:#ffffff;border:1px solid rgba(11,11,11,0.08);
+<div style="background:{CARD};border:1px solid {BORDER};
             border-radius:14px;padding:16px 20px;">
   <div style="color:{MUTED};font-size:0.85rem;">
-    On <b style="color:#191919;">{route_name}</b> routes, roughly
+    On <b style="color:{TEXT};">{route_name}</b> routes, roughly
   </div>
   <div style="font-size:1.6rem;font-weight:740;color:{BLUE};">
     {prediction + route_mean:.2f} yd/s
