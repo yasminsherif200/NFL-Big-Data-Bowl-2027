@@ -54,13 +54,24 @@ page loads in well under a second.
 
 All figures use one shared style module, `dashboard/style.py`.
 
+The page chrome is NFL-themed: NFL navy `#013369`, NFL red `#d50a0a`,
+gold `#c9a227`, and field-green line markings on the page background.
+The sidebar is navy with a red edge, the hero banner carries yard lines,
+headings and metric cards use red accents, and tables have a navy header.
+
+The sidebar has a **Light mode / Dark mode** toggle. Both themes have
+their own surface, text and border tokens, and the matplotlib figures are
+drawn with the active theme's colours.
+
 - **Categorical colours** (fixed order, never cycled): blue `#257de0`,
   orange `#f47230`, aqua `#00b894`, yellow `#f2a600`, magenta `#ee7fac`,
-  green `#008a17`.
+  green `#008a17` (light) and `#338ced`, `#e76624`, `#00a888`,
+  `#d28e05`, `#e24d8b`, `#0aac23` (dark).
 - **Sequential ramp**: one blue hue, `#84b9f3` to `#1757ac`.
 - **Status colours**: good `#0aac23`, warning `#fbb315`, critical `#dc3c3d`.
+- **Heatmaps**: warm yellow → orange → red sequential scale.
 
-The categorical set and the blue ramp were checked with a palette
+The categorical sets and the blue ramp were checked with a palette
 validator for lightness, chroma, colour-blind separation, and contrast.
 Bar charts carry direct value labels, so colour never has to carry
 meaning alone.

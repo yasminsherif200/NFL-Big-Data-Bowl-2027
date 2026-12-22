@@ -20,22 +20,30 @@ import streamlit as st
 LIGHT = {
     "name": "light",
     "plane_top": "#ffffff",
-    "plane_bottom": "#f1f5f9",
+    "plane_bottom": "#e9f0ee",
     "surface": "#ffffff",
     "card": "#ffffff",
-    "text": "#111827",
-    "muted": "#5b6472",
-    "grid": "#e5e7eb",
-    "axis": "#c7cdd6",
-    "border": "rgba(17,24,39,0.10)",
-    "shadow": "rgba(17,24,39,0.05)",
-    "hero_from": "#0b2a6b",
-    "hero_mid": "#1d4ed8",
-    "hero_to": "#0891b2",
-    "hero_shadow": "rgba(29,78,216,0.22)",
-    "sidebar": "#ffffff",
-    # categorical — fixed order, never cycled (validated on white)
-    "series": ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"],
+    "text": "#0d1b2a",
+    "muted": "#5a6b7b",
+    "grid": "#e2e9e6",
+    "axis": "#c3d1c8",
+    "border": "rgba(13,27,42,0.10)",
+    "shadow": "rgba(13,27,42,0.06)",
+    # NFL shield palette for the chrome (navy, red, field green, gold)
+    "hero_from": "#013369",
+    "hero_mid": "#0b3f8f",
+    "hero_to": "#d50a0a",
+    "hero_shadow": "rgba(1,51,105,0.30)",
+    "sidebar": "#0b2240",
+    "sidebar_text": "#f4f8ff",
+    "sidebar_muted": "#9fb3d1",
+    "accent": "#d50a0a",
+    "gold": "#c9a227",
+    "field_line": "rgba(1,51,105,0.045)",
+    "table_head": "#013369",
+    "table_head_text": "#ffffff",
+    # categorical — fixed order, never cycled (NFL-flavoured, validated on white)
+    "series": ["#1f55a8", "#d50a0a", "#c99700", "#2e7d32", "#6b3fa0", "#008b9c"],
     "series_muted": "#9db4d6",
     # sequential ramp (bars ordered by size)
     "ramp": ["#84b9f3", "#519ced", "#257de0", "#1757ac"],
@@ -52,23 +60,31 @@ LIGHT = {
 # ------------------------------------------------------------------ dark
 DARK = {
     "name": "dark",
-    "plane_top": "#0b1220",
-    "plane_bottom": "#0e1628",
-    "surface": "#131c2e",
-    "card": "#131c2e",
+    "plane_top": "#061428",
+    "plane_bottom": "#0a1b33",
+    "surface": "#0f1f38",
+    "card": "#0f1f38",
     "text": "#e8eef7",
     "muted": "#94a3b8",
-    "grid": "#243147",
-    "axis": "#3a4a63",
+    "grid": "#1d314d",
+    "axis": "#35506f",
     "border": "rgba(232,238,247,0.12)",
     "shadow": "rgba(0,0,0,0.45)",
-    "hero_from": "#0b2a6b",
-    "hero_mid": "#1d4ed8",
-    "hero_to": "#0891b2",
+    "hero_from": "#013369",
+    "hero_mid": "#0b3f8f",
+    "hero_to": "#d50a0a",
     "hero_shadow": "rgba(0,0,0,0.45)",
-    "sidebar": "#0f1729",
-    # brighter steps so they clear the dark surface (validated on #131c2e)
-    "series": ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23"],
+    "sidebar": "#05101f",
+    "sidebar_text": "#e8eef7",
+    "sidebar_muted": "#8ea5c4",
+    "accent": "#ff5a4a",
+    "gold": "#e0b23a",
+    "field_line": "rgba(120,170,255,0.05)",
+    "table_head": "#17376b",
+    "table_head_text": "#ffffff",
+    # brighter steps so they clear the dark surface (NFL-flavoured,
+    # validated on #0f1f38)
+    "series": ["#4f8be0", "#e8524a", "#159aad", "#c08f00", "#8d6fe0", "#2f9e4f"],
     "series_muted": "#3f5a80",
     "ramp": ["#1757ac", "#257de0", "#519ced", "#84b9f3"],
     "good": "#0aac23",
@@ -268,21 +284,33 @@ def page_css():
         f"""
         <style>
         .stApp {{
-            background: linear-gradient(180deg, {t['plane_top']} 0%, {t['plane_bottom']} 100%);
+            background:
+                repeating-linear-gradient(90deg, {t['field_line']} 0 2px,
+                                          transparent 2px 150px),
+                linear-gradient(180deg, {t['plane_top']} 0%, {t['plane_bottom']} 100%);
             font-family: {FONT};
             color: {t['text']};
         }}
         section[data-testid="stSidebar"] {{
             background: {t['sidebar']};
-            border-right: 1px solid {t['border']};
+            border-right: 3px solid {t['accent']};
         }}
-        section[data-testid="stSidebar"] * {{ color: {t['text']}; }}
+        section[data-testid="stSidebar"] * {{ color: {t['sidebar_text']} !important; }}
+        section[data-testid="stSidebar"] .nfl-gold {{ color: #ffd166 !important; }}
+        section[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {{
+            color: {t['sidebar_muted']} !important;
+        }}
         h1, h2, h3 {{ color: {t['text']}; letter-spacing: -0.01em; }}
         h1 {{ font-weight: 750; }}
+        h3 {{
+            border-left: 5px solid {t['accent']};
+            padding-left: 12px;
+        }}
         p, span, label {{ color: {t['text']}; }}
         div[data-testid="stMetric"] {{
             background: {t['card']};
             border: 1px solid {t['border']};
+            border-left: 5px solid {t['accent']};
             border-radius: 14px;
             padding: 14px 16px;
             box-shadow: 0 1px 2px {t['shadow']};
@@ -328,14 +356,14 @@ def show_table(frame, max_rows=40):
                     border-radius:12px;background:{t['card']};">
         <table style="width:100%;border-collapse:collapse;font-size:0.88rem;">
           <thead>
-            <tr style="background:{t['soft_blue']};">{head}</tr>
+            <tr style="background:{t['table_head']};">{head}</tr>
           </thead>
           <tbody>{''.join(body)}</tbody>
         </table>
         </div>
         <style>
-        table th {{ text-align:left;padding:9px 14px;color:{t['muted']};
-                    font-weight:600;border-bottom:1px solid {t['border']}; }}
+        table th {{ text-align:left;padding:9px 14px;color:{t['table_head_text']};
+                    font-weight:700;border-bottom:1px solid {t['border']}; }}
         table td {{ padding:8px 14px;color:{t['text']};
                     border-bottom:1px solid {t['border']}; }}
         table tr:last-child td {{ border-bottom:none; }}
@@ -346,21 +374,34 @@ def show_table(frame, max_rows=40):
 
 
 def hero(title, subtitle):
-    """Big banner at the top of a page."""
+    """Big NFL-banner at the top of a page."""
     t = theme()
     st.markdown(
         f"""
         <div style="
-            background: linear-gradient(120deg, {t['hero_from']} 0%, {t['hero_mid']} 55%, {t['hero_to']} 100%);
+            position: relative;
+            overflow: hidden;
+            background:
+                repeating-linear-gradient(90deg, rgba(255,255,255,0.07) 0 2px,
+                                          transparent 2px 92px),
+                linear-gradient(120deg, {t['hero_from']} 0%,
+                                {t['hero_mid']} 55%, {t['hero_to']} 100%);
             border-radius: 18px;
             padding: 26px 30px;
             margin-bottom: 18px;
             color: #ffffff;
-            box-shadow: 0 6px 18px {t['hero_shadow']};">
-          <div style="font-size: 1.9rem; font-weight: 780; letter-spacing:-0.02em; color:#ffffff;">
+            border-bottom: 5px solid {t['gold']};
+            box-shadow: 0 8px 22px {t['hero_shadow']};">
+          <div style="font-size: 0.78rem; font-weight: 800; letter-spacing: 0.18em;
+                      color: #ffd166; text-transform: uppercase;">
+            🏈 NFL Big Data Bowl 2027
+          </div>
+          <div style="font-size: 1.95rem; font-weight: 800; letter-spacing:-0.02em;
+                      color:#ffffff; margin-top: 6px;">
             {title}
           </div>
-          <div style="font-size: 1rem; opacity: 0.92; margin-top: 6px; max-width: 70ch; color:#eaf2ff;">
+          <div style="font-size: 1rem; opacity: 0.95; margin-top: 6px;
+                      max-width: 70ch; color:#eaf2ff;">
             {subtitle}
           </div>
         </div>
